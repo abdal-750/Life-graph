@@ -9,3 +9,9 @@ functions:
     command:
       name: "Life Graph: 3D Graph"
       key: "Ctrl-Alt-g"
+  openConflicts:
+    path: ./src/sb/conflicts.ts:openConflicts
+    command:
+      name: "Life Graph: Conflicts"
+  resolveConflict:
+    path: ./src/sb/conflicts.ts:resolveConflict
