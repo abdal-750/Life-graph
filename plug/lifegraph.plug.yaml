@@ -4,3 +4,8 @@ functions:
     path: ./src/sb/hello.ts:about
     command:
       name: "Life Graph: About"
+  open3DGraph:
+    path: ./src/sb/graph3d.ts:open3DGraph
+    command:
+      name: "Life Graph: 3D Graph"
+      key: "Ctrl-Alt-g"

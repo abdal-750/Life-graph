@@ -5,3 +5,4 @@ test-results/
 playwright-report/
 .superpowers/
 *.map
+plug/src/ui/generated/

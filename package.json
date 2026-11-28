@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "plug-compile --dist library/LifeGraph plug/lifegraph.plug.yaml",
+    "build": "node scripts/build-ui.mjs && plug-compile --dist library/LifeGraph plug/lifegraph.plug.yaml",
     "test": "vitest run",
     "check:browser": "playwright test --trace off",
     "check:sync": "bash scripts/test-sync.sh"
