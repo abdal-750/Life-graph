@@ -209,6 +209,27 @@ docs/            install guide (phone, laptop, home base, pairing devices, Claud
 - Sync: two SilverBullet + Syncthing pairs on one machine (two temp folders): a note made in one appears in the
   other's index; an edit on both while "apart" produces a conflict that shows on the Conflicts page.
 
+## Later projects (each gets its own design round)
+
+Agreed order: **1. this core**, **2. Android app with widgets**, **3. iPhone app with widgets** (the owner has an
+iPhone and will get a Mac; building and installing needs Xcode and an Apple Developer account, $99/year, or a
+free account with a reinstall every 7 days).
+
+- **Both apps**: native shell showing the SilverBullet client, plus native widgets (Kotlin on Android, Swift
+  WidgetKit on iPhone). No editor of our own.
+- **Android**: tries to run the SilverBullet server inside the app (needs the server built for Android; spike
+  first), else Termux, else the home base.
+- **iPhone**: cannot be a server (iOS stops background apps); keeps an offline copy and syncs with the laptop or
+  home base when reachable.
+- **Widgets** (owner's list):
+  1. Quick capture: type or speak; speech is transcribed on the phone (Android / iOS on-device speech
+     recognition), the note lands in Unsorted.
+  2. Today's journal: shows today's page, tap to add.
+  3. Inbox counter: unsorted notes and sync conflicts.
+  4. To-do checklist: open `- [ ]` tasks from the notes, tick them from the widget (written back to the note).
+  5. Roulette: spins through the areas/topics the owner writes about most and suggests one to write about or
+     revisit (interpretation to confirm in the apps' design round).
+
 ## First step: a spike
 
 Before building, a short throwaway test of the two unproven points:
