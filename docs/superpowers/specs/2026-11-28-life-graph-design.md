@@ -6,8 +6,9 @@ Date: 2026-11-28. Status: draft, waiting for the owner's approval.
 
 The owner saw a paid notes app with a 3D view of the note graph and wants a free, open-source version they
 control. They also want it to work as a "life OS": notes grouped by area of life, with simple review
-routines. Notes must sync between their laptop and phone, with one of those two devices acting as the
-server, with no paid cloud and no third party holding the notes. Claude should be able to add and organize
+routines. Every device (laptop, phone, and optionally an always-on base at home) runs its own server on its own
+copy of the notes, and the devices share the Markdown files with each other, so each device keeps working on
+its own when the others are off or out of reach. No paid cloud, no third party holding the notes. Claude should be able to add and organize
 notes too.
 
 Success looks like this: the owner writes a note on their phone, sees it on the laptop a moment later, finds it
@@ -15,9 +16,11 @@ in the right place in a 3D map of their life, and can ask Claude to add a note o
 
 ## Goals (version 1)
 
-1. **Notes app with sync**: Markdown notes with `[[links]]`, editable on laptop and phone, working offline and
-   syncing when back in reach of the server.
-2. **Either device can be the server**: laptop or phone (Android, Termux).
+1. **Notes app with sync**: Markdown notes with `[[links]]`, editable on laptop and phone, working offline.
+2. **Every device is its own server**: each device runs SilverBullet on its own copy of the notes folder and
+   opens it at `localhost`. The folders sync peer to peer between all devices whenever two of them can reach
+   each other. An optional **home base** (an always-on PC, old laptop or mini computer) is just another peer
+   that is always on, so changes still travel when laptop and phone are never on at the same time.
 3. **Life areas as categories**: every note has one life area (Health, Work, …) or is unsorted.
 4. **Three ways a note gets sorted**: the owner picks the area; the app suggests one (and can be set to accept
    it automatically); or the note stays on the **Unsorted** page until later.
@@ -33,7 +36,7 @@ in the right place in a 3D map of their life, and can ask Claude to add a note o
 
 - Goals→projects→tasks tracking, habit streaks, game elements (XP/levels).
 - "Related but not linked" suggestions, splitting long notes into topics, asking questions across all notes.
-- The owner's own Life OS items (they come in a second round, each one asked about first).
+- The owner's own Life OS items (skipped for now at the owner's request).
 - Connecting the Claude phone app / claude.ai (needs the server exposed to the internet; later, if wanted).
 - Native phone app; multiple users; end-to-end encrypted sync; automatic backups (recommended next step).
 
@@ -41,14 +44,16 @@ in the right place in a 3D map of their life, and can ask Claude to add a note o
 
 - A heavy system the owner stops opening. Capture must stay one tap away; sorting is never required.
 - Notes leaving the owner's devices beyond what the owner switched on (only the AI suggestion, see Privacy).
+- Silently losing an edit when the same note was changed on two devices while apart.
 - Anything that needs a paid subscription or a hosted server.
 
 ## Constraints
 
 - Open source; the owner's own private repo `abdal-750/Life-graph`.
 - Runs on a laptop (OS not confirmed; the owner's other project ran on Windows) and on Android in Termux.
-- Phone and laptop reach each other over **Tailscale** (free), which also gives HTTPS, required for the app's
-  offline mode.
+- Devices share the notes folder with **Syncthing** (free, open source, encrypted, peer to peer; on the phone
+  it runs inside Termux). Each app talks only to its own device's server at `localhost`, so no HTTPS setup is
+  needed. **Tailscale** (free) is optional: it helps devices find each other outside the home network.
 - Privacy rules as in the owner's other project: no note text, names or secrets in logs; never commit `.env`
   or note data to the code repo.
 
@@ -63,7 +68,13 @@ in the right place in a 3D map of their life, and can ask Claude to add a note o
 3. **Our own app on a Markdown folder + Syncthing.** Most control, Obsidian-compatible, but we would build the
    editor too. Most work for the same result.
 
-The owner picked 1. For the Claude connection, MCP was picked over a custom API because it is the standard
+The owner picked 1. For sharing the notes, the owner chose "every device is its own server, sharing the
+Markdown files" over "one server, other devices as clients". That leaves one sensible tool: **Syncthing**
+syncs a folder between any number of devices, keeps working when some are off, and keeps both copies when a
+note was edited in two places. Git-based sync was ruled out (not continuous, merge conflicts on every clash);
+SilverBullet's own sync only works against a single server.
+
+For the Claude connection, MCP was picked over a custom API because it is the standard
 way to give Claude tools; Claude Code connects to it locally (stdio), so nothing is exposed to the internet.
 
 ## Design
@@ -71,27 +82,32 @@ way to give Claude tools; Claude Code connects to it locally (stdio), so nothing
 ### Parts
 
 ```
- laptop or phone (the "server device")                other devices
- ┌──────────────────────────────────────────┐        ┌──────────────────┐
- │ SilverBullet server  ── space/ (notes)   │◄──────►│ browser / home-  │
- │   + Life Graph plug (3D graph, sorting UI)│ Tail-  │ screen app       │
- │   + starter pages (areas, templates,     │ scale  │ (offline + sync) │
- │     reviews, Unsorted)                   │ HTTPS  └──────────────────┘
- │ Life Graph helper (Node)                 │
- │   - MCP server (stdio) ◄── Claude Code   │
- │   - sorter: suggests areas via Claude API│
- └──────────────────────────────────────────┘
+ every device (laptop, phone, home base) runs the same stack:
+
+ ┌───────────────────────────────────────────┐
+ │ browser / home-screen app ── localhost     │
+ │ SilverBullet server ── space/ (notes)      │
+ │   + Life Graph plug, starter pages         │
+ │ Life Graph helper (Node)                   │
+ │   - MCP server (stdio) ◄── Claude Code     │
+ │   - sorter (only on the device chosen)     │
+ │ Syncthing ── shares space/ with the others │
+ └───────────────────────────────────────────┘
+        ▲                ▲                ▲
+        └── laptop ◄──► phone ◄──► home base ──┘   (any pair that can reach each other)
 ```
 
-1. **SilverBullet server**, unmodified, pinned version, serving the notes folder (`space/`) with a username and
-   password.
+1. **SilverBullet server** on every device, unmodified, pinned version, serving that device's copy of the notes
+   folder (`space/`) on `localhost` only (my call: nothing on the network can open it; the home base may also
+   serve it to the home network with a password, for devices without their own server).
 2. **Life Graph plug** (TypeScript, built with SilverBullet's plug compiler, loaded from the space): the 3D
    graph view, the "suggested area: Accept / Change" bar on a note, and commands (open graph, set area,
    open Unsorted, new note of a type).
 3. **Starter pages** (copied into a new space on install): `Life Areas` (the editable list of areas and their
    colors), `Unsorted`, templates for each note type, daily journal, weekly and quarterly review pages. Lists
    on those pages are live queries (Space Lua) over note frontmatter.
-4. **Life Graph helper** (Node, runs on the server device next to SilverBullet): the MCP server and the sorter.
+4. **Syncthing** on every device, sharing `space/` with the other devices (setup by pairing device ids once).
+5. **Life Graph helper** (Node, runs on each device next to SilverBullet): the MCP server and the sorter.
    It talks to SilverBullet only through SilverBullet's HTTP file API (my call: keeps SilverBullet's index and
    every device's sync consistent, instead of writing files behind its back).
 
@@ -114,7 +130,9 @@ Relationships, Learning, Home, Fun. Journal pages live at `Journal/YYYY-MM-DD`.
 ### Sorting
 
 - **Owner sorts**: "Set area" command or edit `area:` directly.
-- **App suggests**: the helper looks for notes with no `area` and no `suggested_area` (on a timer, every few
+- **App suggests**: on the one device chosen as sorter (the home base if there is one, otherwise the laptop;
+  setting in the helper's `.env`, my call, so two devices never write suggestions to the same note), the helper
+  looks for notes with no `area` and no `suggested_area` (on a timer, every few
   minutes, and when asked through MCP), sends the note title and text to a small, cheap Claude model with the
   list of areas, and writes `suggested_area`. The plug shows a bar on the note: Accept / Change. A setting on
   `Life Areas` (`auto_accept: false` by default) makes the helper write `area` directly instead.
@@ -153,20 +171,31 @@ Claude Code on the laptop, or inside Ubuntu on the phone, is configured with a o
 command that the install script prints. The helper finds SilverBullet's address and password in its own
 `.env`.
 
-### Sync and switching the server
+### Sync between devices
 
-SilverBullet's own sync: each device keeps a full offline copy and syncs with the server. Only one device is
-the server at a time. Moving the server to the other device = copy `space/` there and start it there; the
-install guide covers this. (Running both as servers at once is out of scope.)
+- Each device has a full copy of `space/` and its own SilverBullet. Syncthing copies every change to every
+  other device it can reach, directly on the home network or over the internet (encrypted, through Syncthing's
+  relays or Tailscale).
+- A device that was off catches up when it next reaches any other device. A home base that is always on means
+  changes always have somewhere to go.
+- SilverBullet must notice files changed on disk by Syncthing and update its index (checked in the spike; if it
+  only rescans on a timer, the helper nudges it).
+- **Conflicts**: when one note was changed on two devices while apart, Syncthing keeps both, saving the other
+  version as `Note.sync-conflict-<date>-<device>.md`. The plug lists these on a **Conflicts** page (and the daily
+  review shows the count), shows the two versions side by side, and lets the owner keep one or merge them.
+  Nothing is ever deleted automatically.
+- Syncthing ignores SilverBullet's own cache/index files (a `.stignore` in the template), so only notes sync.
+- Adding a device later = install the stack, pair it in Syncthing, wait for the copy.
 
 ### Privacy
 
-- Notes live in `space/` on the server device and in each device's offline copy. `space/` is not in the code
+- Notes live in `space/` on each of the owner's devices; Syncthing traffic is encrypted end to end between
+  them. `space/` is not in the code
   repo (`.gitignore`).
 - The only data that leaves the devices: note title and text sent to Anthropic for area suggestions, only when
   a key is set, never for `private: true` notes or notes that already have an area.
 - Helper logs carry no note titles or text, only counts and ids.
-- Tailscale carries the traffic between devices (encrypted); nothing is exposed to the public internet.
+- Each SilverBullet listens on `localhost` only; nothing is exposed to the public internet.
 
 ### Repo layout
 
@@ -174,8 +203,8 @@ install guide covers this. (Running both as servers at once is out of scope.)
 plug/            Life Graph plug (TypeScript) + its tests
 helper/          MCP server + sorter (Node) + tests (fake SilverBullet API)
 space-template/  starter pages copied into a new space
-scripts/         install-termux.sh, install-laptop.sh, start.sh
-docs/            install guide (phone + laptop + Tailscale), this design
+scripts/         install-termux.sh, install-laptop.sh, install-base.sh, start.sh (SilverBullet + helper + Syncthing)
+docs/            install guide (phone, laptop, home base, pairing devices), this design
 ```
 
 ### Testing
@@ -186,24 +215,29 @@ docs/            install guide (phone + laptop + Tailscale), this design
   unit tests; the 3D view itself is checked by hand and with a browser screenshot.
 - End to end: a script that starts SilverBullet on a temp space, runs the helper, and checks that a note created
   through MCP appears with the right area.
+- Sync: two SilverBullet + Syncthing pairs on one machine (two temp folders): a note made in one appears in the
+  other's index; an edit on both while "apart" produces a conflict that shows on the Conflicts page.
 
 ## First step: a spike
 
 Before building, a short throwaway test of the two unproven points:
 1. SilverBullet's Linux arm64 server binary runs in Termux (or inside Ubuntu via proot, as Claude Code does).
-   If neither works, the phone is a client only and the laptop is the server; the owner decides.
-2. Offline mode works on the phone over Tailscale HTTPS.
+   If neither works, the phone can't be its own server and would use the laptop's or home base's instead; the
+   owner decides.
+2. SilverBullet picks up files that Syncthing changes on disk, and the app works at `localhost` on the phone.
+3. Syncthing from Termux keeps syncing reliably on Android (battery settings).
 
 ## What the owner still needs
 
-- Tailscale on the laptop and phone (free account).
-- Termux on the phone (already installed for the WhatsApp bot).
+- Termux on the phone (already installed for the WhatsApp bot); Syncthing is installed by the script.
+- Optional: a home base, any always-on computer at home (old laptop, mini PC, Raspberry Pi).
+- Optional: Tailscale (free) if devices have trouble finding each other away from home.
 - An Anthropic API key for suggestions (optional; a separate key from the WhatsApp bot is recommended).
 - Confirm the laptop's OS.
 
 ## Left to the builder
 
-Exact SilverBullet version to pin; how the plug reads frontmatter and links (index queries vs. syscalls);
+Exact SilverBullet and Syncthing versions to pin; how the plug reads frontmatter and links (index queries vs. syscalls);
 sorter timer interval; graph styling and layout parameters; install-script details; whether the helper is
 plain JavaScript or TypeScript.
 
@@ -213,5 +247,7 @@ plain JavaScript or TypeScript.
 - Suggestions by default, auto-accept off.
 - Default area list above.
 - `private: true` opt-out from AI sorting.
-- One server at a time; moving it is a manual copy.
+- Syncthing for sharing the notes; SilverBullet on `localhost` only on each device.
+- Conflicts are shown for the owner to resolve, never auto-merged or deleted.
+- Only one device runs the AI sorter (home base, else laptop).
 - Claude app / claude.ai connection deferred.
