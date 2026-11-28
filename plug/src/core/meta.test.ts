@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseNoteMeta, splitFrontmatter, parseSettings, setArea, setSuggestedArea, UNSORTED_COLOR } from "./meta";
+import { parseNoteMeta, splitFrontmatter, parseSettings, setArea, setSuggestedArea, setType, UNSORTED_COLOR } from "./meta";
 
 describe("meta", () => {
   it("parseNoteMeta reads all fields", () => {
@@ -45,5 +45,9 @@ describe("meta", () => {
   });
   it("setSuggestedArea writes suggested_area", () => {
     expect(setSuggestedArea("---\ntype: note\n---\nx", "Fun")).toBe("---\ntype: note\nsuggested_area: Fun\n---\nx");
+  });
+  it("setType sets type and keeps the template body", () => {
+    expect(setType("---\ntags: x\n---\n## Goal\n", "project")).toBe("---\ntags: x\ntype: project\n---\n## Goal\n");
+    expect(setType("", "person")).toBe("---\ntype: person\n---\n");
   });
 });

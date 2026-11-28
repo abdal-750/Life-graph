@@ -89,3 +89,7 @@ export function setArea(pageText: string, area: string): string {
 export function setSuggestedArea(pageText: string, area: string): string {
   return editFrontmatter(pageText, (doc) => doc.set("suggested_area", area));
 }
+
+export function setType(pageText: string, type: NoteType): string {
+  return editFrontmatter(pageText, (doc) => doc.set("type", type));
+}
