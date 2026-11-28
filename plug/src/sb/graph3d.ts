@@ -1,5 +1,6 @@
 import { editor, index, space } from "@silverbulletmd/silverbullet/syscalls";
 import { parseNoteMeta, parseSettings } from "../core/meta";
+import { findConflicts } from "../core/conflicts";
 import type { LinkInfo, PageInfo } from "../core/graph";
 import { GRAPH3D_HTML } from "../ui/graph3d.html.ts";
 import { GRAPH3D_SCRIPT } from "../ui/generated/graph3d.script.ts";
@@ -18,7 +19,7 @@ export async function loadSettings() {
 export async function loadPagesAndLinks(): Promise<{ pages: PageInfo[]; links: LinkInfo[] }> {
   const pageObjs = await index.queryLuaObjects<any>("page", {});
   const pages: PageInfo[] = pageObjs
-    .filter((p) => typeof p.name === "string" && !p.name.startsWith("Library/"))
+    .filter((p) => typeof p.name === "string" && !p.name.startsWith("Library/") && findConflicts([`${p.name}.md`]).length === 0)
     .map((p) => ({ name: p.name, meta: parseNoteMeta(p) }));
   const linkObjs = await index.queryLuaObjects<any>("link", {});
   const links: LinkInfo[] = linkObjs

@@ -1,0 +1,6 @@
+---
+type: person
+---
+## Who
+
+## Notes

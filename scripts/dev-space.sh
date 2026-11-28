@@ -23,6 +23,7 @@ JSON
 mkdir -p "$SPACE/Library"
 rm -rf "$SPACE/Library/LifeGraph"
 cp -R "$ROOT/library/LifeGraph" "$SPACE/Library/LifeGraph"
+rm -rf "$SPACE/Library/LifeGraph/Starter" "$SPACE/Library/LifeGraph/.stignore" "$SPACE/Library/LifeGraph/lifegraph.plug.js.map"
 "$BIN" -L 127.0.0.1 -p "$PORT" "$DATA" > "$DATA/server.log" 2>&1 &
 echo $! > "$DATA/pid"
 for _ in $(seq 1 60); do

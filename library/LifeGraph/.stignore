@@ -1,0 +1,6 @@
+// Syncthing: files not to share between devices
+(?d).DS_Store
+(?d)Thumbs.db
+*.tmp
+*.atmp
+.git
