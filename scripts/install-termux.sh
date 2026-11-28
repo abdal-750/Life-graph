@@ -8,7 +8,7 @@ parse_flags "$@"
 
 step "Updating Termux packages (needed before Node and friends work)"
 run pkg upgrade -y
-run pkg install -y curl unzip syncthing proot-distro
+run pkg install -y curl unzip procps syncthing proot-distro
 
 step "Downloading SilverBullet $SB_VERSION (Linux arm64)"
 run mkdir -p "$LG_HOME/bin"
