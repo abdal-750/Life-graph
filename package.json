@@ -1,0 +1,24 @@
+{
+  "name": "life-graph",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "plug-compile --dist library/LifeGraph plug/lifegraph.plug.yaml",
+    "test": "vitest run",
+    "check:browser": "playwright test --trace off",
+    "check:sync": "bash scripts/test-sync.sh"
+  },
+  "dependencies": {
+    "@silverbulletmd/silverbullet": "^3.0.0",
+    "3d-force-graph": "^1.80.3",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

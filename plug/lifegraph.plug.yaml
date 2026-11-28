@@ -1,0 +1,6 @@
+name: lifegraph
+functions:
+  about:
+    path: ./src/sb/hello.ts:about
+    command:
+      name: "Life Graph: About"

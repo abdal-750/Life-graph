@@ -1,0 +1,7 @@
+node_modules/
+tmp/
+space/
+test-results/
+playwright-report/
+.superpowers/
+*.map
