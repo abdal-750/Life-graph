@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildGraph, type PageInfo, type LinkInfo } from "./graph";
+import { buildGraph, UNKNOWN_AREA, type PageInfo, type LinkInfo } from "./graph";
 import { DEFAULT_SETTINGS, type NoteMeta } from "./meta";
 
 const m = (area?: string, type: NoteMeta["type"] = "note"): NoteMeta => ({ type, private: false, ...(area ? { area } : {}) });
@@ -67,5 +67,10 @@ describe("buildGraph", () => {
   it("arabic page names", () => {
     const g = buildGraph([p("مشروع/خطة", "Work"), p("ملاحظة")], [{ from: "ملاحظة", to: "مشروع/خطة" }], S, { cap: 500 });
     expect(g.links).toEqual([{ source: "ملاحظة", target: "مشروع/خطة" }]);
+  });
+  it("unknown areas can be filtered to and are counted", () => {
+    const g = buildGraph([p("A", "Gardening"), p("B", "Work"), p("C")], [], S, { cap: 500, areas: [UNKNOWN_AREA] });
+    expect(g.nodes.map((n) => n.id)).toEqual(["A"]);
+    expect(buildGraph([p("A", "Gardening"), p("B", "Old")], [], S, { cap: 500 }).unknownAreas).toBe(2);
   });
 });

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Android phone (Termux): this phone's own SilverBullet + Syncthing. Run inside Termux.
-# Usage: bash scripts/install-termux.sh [--dry-run]
+# Usage: bash scripts/install-termux.sh [--join] [--dry-run]   (--join: another device already has your notes)
 set -euo pipefail
-[ "${1:-}" = "--dry-run" ] && DRY=1
 . "$(dirname "$0")/lib-install.sh"
+parse_flags "$@"
 . "$ROOT/scripts/versions.env"
 
 step "Updating Termux packages (needed before Node and friends work)"
@@ -20,8 +20,9 @@ run ln -sf "$(command -v syncthing || echo "${PREFIX:-/usr}/bin/syncthing")" "$L
 PROOT=0
 if [ "$DRY" != 1 ] && ! "$LG_HOME/bin/silverbullet" version > /dev/null 2>&1; then
   step "SilverBullet can't run directly in Termux; installing Ubuntu (proot-distro) to run it there"
-  proot-distro list 2>/dev/null | grep -q "ubuntu.*installed" || proot-distro install ubuntu
-  proot-distro login ubuntu --bind "$HOME:/termux" -- "/termux/${LG_HOME#"$HOME"/}/bin/silverbullet" version > /dev/null \
+  # Already installed (e.g. for Claude Code)? proot-distro keeps each distro's files here.
+  [ -d "${PREFIX:-/data/data/com.termux/files/usr}/var/lib/proot-distro/installed-rootfs/ubuntu" ] || proot-distro install ubuntu
+  proot-distro login ubuntu --bind "$HOME:$HOME" -- "$LG_HOME/bin/silverbullet" version > /dev/null \
     || { echo "SilverBullet doesn't run in Ubuntu either. Use the home base or laptop as this phone's server (docs/install.md)."; exit 1; }
   PROOT=1
 fi
@@ -36,7 +37,7 @@ run sh -c "echo LG_SB_PROOT=$PROOT > '$LG_HOME/device.env'"
 cat <<MSG
 
 Done. Start it with:
-  set -a; . $LG_HOME/device.env; set +a; bash $ROOT/scripts/start.sh
+  set -a; . "$LG_HOME/device.env"; set +a; bash "$ROOT/scripts/start.sh"
 Open http://127.0.0.1:3000 in Chrome and choose "Add to Home screen".
 Pair this phone with your other devices in Syncthing: http://127.0.0.1:8384 (see docs/install.md).
 MSG

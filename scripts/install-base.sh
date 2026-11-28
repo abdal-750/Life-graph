@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Home base (an always-on Linux computer): SilverBullet with an account, Syncthing, optional claude.ai access.
-# Usage: bash scripts/install-base.sh [--dry-run]
+# Usage: bash scripts/install-base.sh [--join] [--dry-run]   (--join: another device already has your notes)
 # Env: LG_HOME (default ~/lifegraph), LG_ADMIN=user:password (otherwise asked).
 set -euo pipefail
-[ "${1:-}" = "--dry-run" ] && DRY=1
 . "$(dirname "$0")/lib-install.sh"
+parse_flags "$@"
 
 step "Downloading SilverBullet and Syncthing into $LG_HOME/bin"
 run bash "$ROOT/scripts/get-silverbullet.sh" "$LG_HOME/bin"
@@ -23,14 +23,15 @@ elif [ ! -e "$LG_HOME/sbdata/users.json" ]; then
 fi
 setup_syncthing
 
-TS_IP="$(tailscale ip -4 2>/dev/null | head -1 || true)"
-cat <<MSG
+cat <<'MSG'
 
 Done. Start it with:
-  LG_LISTEN=${TS_IP:-<your-tailscale-ip>} bash $ROOT/scripts/start.sh
+  bash scripts/start.sh            (SilverBullet listens on 127.0.0.1:3000 only)
 
-Then, from any of your devices on Tailscale: http://${TS_IP:-<tailscale-ip>}:3000
+Reach it from your other devices through Tailscale (HTTPS, tailnet only):
+  tailscale serve --bg 3000        then open https://<this-machine>.<your-tailnet>.ts.net
 Claude (optional, see docs/install.md):
-  * turn on MCP in the SilverBullet Dashboard (Settings → APIs)
-  * claude.ai / Claude app: run 'tailscale funnel 3000' and add https://<this machine>.<tailnet>.ts.net/.mcp as a custom connector
+  * turn on MCP in the SilverBullet Dashboard (Settings -> APIs)
+  * claude.ai / Claude app: 'tailscale funnel --bg 3000' and add https://<this-machine>.<your-tailnet>.ts.net/.mcp
+    as a custom connector (this makes the base reachable from the internet, behind SilverBullet's login)
 MSG

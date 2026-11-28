@@ -8,7 +8,7 @@ optional, but it means changes always have somewhere to go.
 |---|---|---|
 | Laptop | SilverBullet Desktop app + Syncthing | the Desktop app |
 | Android phone | SilverBullet server + Syncthing in Termux | `http://127.0.0.1:3000` (add to home screen) |
-| Home base (optional) | SilverBullet server with an account + Syncthing | `http://<tailscale-ip>:3000` |
+| Home base (optional) | SilverBullet server with an account + Syncthing | `https://<base>.<tailnet>.ts.net` (Tailscale) |
 
 Get the code on each device (the repo is private, so use a GitHub token with read access as the password):
 
@@ -20,15 +20,20 @@ cd ~/Life-graph
 > Phone keyboards turn `'` into `‘` and `"` into `“`, which breaks pasted commands. Type quotes by hand or paste
 > from a computer.
 
+**First device or not?** Install the first device normally. On every device after that, add `--join`: it skips
+the starter pages (`index`, `Life Areas`, `Unsorted`) so your own versions arrive through Syncthing instead of
+being overwritten by fresh copies.
+
 ## Android phone (Termux)
 
 ```bash
-bash scripts/install-termux.sh
+bash scripts/install-termux.sh          # add --join if another device already has your notes
 set -a; . ~/lifegraph/device.env; set +a; bash scripts/start.sh
 ```
 
 - The script runs `pkg upgrade`, installs Syncthing, downloads SilverBullet 3.0.1 for arm64 and checks that it
-  runs. If it can't run directly in Termux, it installs Ubuntu with `proot-distro` and runs SilverBullet there
+  runs. If it can't run directly in Termux, it runs it inside Ubuntu with `proot-distro` (reusing the Ubuntu you
+  already have for Claude Code, or installing it), with Termux's home mounted at the same path
   (`device.env` remembers which).
 - Open `http://127.0.0.1:3000` in Chrome → menu → **Add to Home screen**.
 - Android may stop Termux in the background: Settings → Apps → Termux → Battery → **Unrestricted**, and keep
@@ -43,17 +48,20 @@ set -a; . ~/lifegraph/device.env; set +a; bash scripts/start.sh
 3. Pair the laptop with the phone (below) so `~/lifegraph/space` (or any folder you choose) gets the notes, then in
    SilverBullet Desktop choose **Open folder** and pick that folder.
    - On a brand-new setup with no other device yet, run `bash scripts/new-space.sh ~/lifegraph/space` first
-     (Git Bash on Windows), then open the folder.
+     (Git Bash on Windows), then open the folder. After pulling a Life Graph update, run
+     `bash scripts/new-space.sh --join ~/lifegraph/space` to update the library (your edited templates and skills
+     are kept).
 
 ## Home base (optional, any always-on Linux computer)
 
 ```bash
-bash scripts/install-base.sh          # asks for a username and password
-LG_LISTEN=$(tailscale ip -4) bash scripts/start.sh
+bash scripts/install-base.sh          # asks for a username and password; add --join if notes exist elsewhere
+bash scripts/start.sh
+tailscale serve --bg 3000             # HTTPS for your own devices only
 ```
 
-It listens only on its Tailscale address and needs your login. Install Tailscale (free) on the base, laptop and
-phone so they can reach it from anywhere.
+SilverBullet listens on `127.0.0.1` only; Tailscale serves it to your devices at
+`https://<base>.<tailnet>.ts.net`, and it needs your login. Install Tailscale (free) on the base, laptop and phone.
 
 ## Pairing devices in Syncthing
 
@@ -81,11 +89,11 @@ write the journal, sort the inbox and prepare the weekly review.
 - **Claude Code on the laptop:** SilverBullet Desktop → Settings → Advanced → MCP → on. Then
   `claude mcp add --transport http silverbullet http://127.0.0.1:3999/.mcp`.
   Note: Desktop's MCP has no sign-in; any program on the laptop can use it while it's on.
-- **Claude Code on the home base or a phone with an account:** turn on MCP in the Dashboard (Settings → APIs),
-  `claude mcp add --transport http silverbullet http://<address>:3000/.mcp`, then `/mcp` in Claude Code to sign in.
-- **claude.ai / Claude app:** only through the home base. Run `tailscale funnel 3000` there and add
-  `https://<base>.<tailnet>.ts.net/.mcp` as a custom connector (Settings → Connectors). This makes the base
-  reachable from the internet, protected by SilverBullet's login and consent page.
+- **Claude Code against the home base:** turn on MCP in the Dashboard (Settings → APIs),
+  `claude mcp add --transport http silverbullet https://<base>.<tailnet>.ts.net/.mcp`, then `/mcp` to sign in.
+- **claude.ai / Claude app:** only through the home base. Run `tailscale funnel --bg 3000` there (instead of
+  `serve`) and add `https://<base>.<tailnet>.ts.net/.mcp` as a custom connector (Settings → Connectors). This makes
+  the base reachable from the internet, protected by SilverBullet's login and consent page.
 
 Try: "add to my journal: …", "create a project note for …", "sort my inbox", "prepare my weekly review".
 Notes with `private: true` in their frontmatter are skipped when sorting.

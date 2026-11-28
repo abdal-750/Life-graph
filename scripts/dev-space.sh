@@ -20,10 +20,7 @@ cat > "$DATA/spaces.json" <<JSON
 "shell":{"enabled":false,"whitelist":[]},"indexPage":"index","description":"","themeColor":"#fcfcfd",
 "headHtml":"","spaceIgnore":"","logPush":false,"revisions":"disabled"}}
 JSON
-mkdir -p "$SPACE/Library"
-rm -rf "$SPACE/Library/LifeGraph"
-cp -R "$ROOT/library/LifeGraph" "$SPACE/Library/LifeGraph"
-rm -rf "$SPACE/Library/LifeGraph/Starter" "$SPACE/Library/LifeGraph/.stignore" "$SPACE/Library/LifeGraph/lifegraph.plug.js.map"
+bash "$ROOT/scripts/new-space.sh" --join "$SPACE" > /dev/null
 "$BIN" -L 127.0.0.1 -p "$PORT" "$DATA" > "$DATA/server.log" 2>&1 &
 echo $! > "$DATA/pid"
 for _ in $(seq 1 60); do

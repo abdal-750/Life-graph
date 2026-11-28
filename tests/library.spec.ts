@@ -11,6 +11,10 @@ test.beforeAll(() => {
     "Journal/2026-11-27.md": "---\ntype: journal\n---\nday\n",
     "Loose Idea.sync-conflict-20261128-101500-ABCDEFG.md": "copy\n",
     "Todo.md": "- [ ] water the plants\n",
+    "Odd List.md": "---\nsuggested_area: [Work, Fun]\n---\nx\n",
+    "Odd Number.md": "---\narea: 2024\n---\nx\n",
+    "Odd Empty.md": "---\narea: \"\"\n---\nx\n",
+    "Old Area.md": "---\narea: Gardening\n---\nx\n",
   }, { newSpace: true });
 });
 test.afterAll(() => space.stop());
@@ -32,7 +36,7 @@ test("Unsorted lists only unsorted notes", async ({ page }) => {
 
 test("index shows inbox counts and open tasks", async ({ page }) => {
   await openSpace(page, space.url, "index");
-  await expect(page.getByText(/Inbox:\s*2\s*unsorted\s*·\s*1\s*sync conflicts/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Inbox:\s*5\s*unsorted\s*·\s*1\s*sync conflicts/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("water the plants")).toBeVisible();
 });
 
@@ -50,4 +54,17 @@ test("skills are tagged for Claude", async ({ page }) => {
     return r;
   }).catch((e) => String(e));
   expect(JSON.stringify(names)).toContain("Sort the Inbox");
+});
+
+test("odd frontmatter never breaks the lists", async ({ page }) => {
+  await openSpace(page, space.url, "Unsorted");
+  const main = page.locator("#sb-main");
+  for (const n of ["Odd List", "Odd Number", "Odd Empty"]) await expect(main.getByText(n, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText(/Lua error/)).toHaveCount(0);
+  await openSpace(page, space.url, "Life Areas");
+  await expect(page.locator("#sb-main").getByText(/Unknown area: 1/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#sb-main").getByText(/Lua error/)).toHaveCount(0);
+  await openSpace(page, space.url, "Library/LifeGraph/Templates/Weekly Review");
+  await expect(page.locator("#sb-main").getByText("Work (1)")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#sb-main").getByText(/Lua error/)).toHaveCount(0);
 });

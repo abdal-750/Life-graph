@@ -1,6 +1,6 @@
 // Runs inside SilverBullet's panel iframe. Bundled (with 3d-force-graph) into one script string.
 import ForceGraph3D from "3d-force-graph";
-import { buildGraph, UNSORTED, type PageInfo, type LinkInfo, type GraphData } from "../core/graph";
+import { buildGraph, UNSORTED, UNKNOWN_AREA, type PageInfo, type LinkInfo, type GraphData } from "../core/graph";
 import { NOTE_TYPES, type Settings, type NoteType } from "../core/meta";
 
 declare const syscall: (name: string, ...args: unknown[]) => Promise<unknown>;
@@ -22,7 +22,7 @@ function start() {
   const hidden = el<"span">("lg-hidden");
   const container = el<"div">("lg-graph");
 
-  for (const name of [...input.settings.areas.map((a) => a.name), UNSORTED]) areaSel.add(new Option(name, name));
+  for (const name of [...input.settings.areas.map((a) => a.name), UNSORTED, UNKNOWN_AREA]) areaSel.add(new Option(name, name));
   for (const t of NOTE_TYPES) typeSel.add(new Option(t[0].toUpperCase() + t.slice(1), t));
 
   w.__lgFocused = null;
@@ -48,7 +48,7 @@ function start() {
     const types = typeSel.value ? [typeSel.value as NoteType] : undefined;
     const data = buildGraph(input.pages, input.links, input.settings, { areas, types, cap: input.settings.nodeCap });
     w.__lgGraph = data;
-    hidden.textContent = `${data.hidden} hidden (cap ${input.settings.nodeCap})`;
+    hidden.textContent = `${data.hidden} hidden (cap ${input.settings.nodeCap})` + (data.unknownAreas ? ` · ${data.unknownAreas} with unknown area` : "");
     // 3d-force-graph mutates the objects it gets, so give it copies.
     graph.graphData({ nodes: data.nodes.map((n) => ({ ...n })), links: data.links.map((l) => ({ ...l })) });
   }

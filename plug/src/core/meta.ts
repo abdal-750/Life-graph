@@ -19,7 +19,7 @@ export const DEFAULT_AREAS: Area[] = [
 ];
 export const DEFAULT_SETTINGS: Settings = { areas: DEFAULT_AREAS, autoAccept: false, nodeCap: 500 };
 
-const FM = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const FM = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/;
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : undefined;
@@ -36,7 +36,7 @@ export function parseNoteMeta(frontmatter: unknown): NoteMeta {
 export function splitFrontmatter(pageText: string): { data: Record<string, unknown>; body: string; ok: boolean } {
   const m = FM.exec(pageText);
   if (!m) return { data: {}, body: pageText, ok: true };
-  const doc = parseDocument(m[1]);
+  const doc = parseDocument(m[1] ?? "");
   const body = pageText.slice(m[0].length);
   if (doc.errors.length > 0) return { data: {}, body, ok: false };
   const js = doc.toJS();
@@ -69,7 +69,7 @@ function editFrontmatter(pageText: string, edit: (doc: ReturnType<typeof parseDo
     const yaml = stringify(doc.toJS()).trimEnd();
     return `---\n${yaml}\n---\n${pageText}`;
   }
-  const doc = parseDocument(m[1]);
+  const doc = parseDocument(m[1] ?? "");
   if (doc.errors.length > 0 || (doc.contents && !isMap(doc.contents))) {
     throw new Error("This page's frontmatter can't be read; fix it first.");
   }

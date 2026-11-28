@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Starts Life Graph on this device: SilverBullet (this device's own server) + Syncthing, restarting them if they stop.
 # Usage: scripts/start.sh            (uses $LG_HOME, default ~/lifegraph)
-# Env: LG_HOME, LG_PORT (SilverBullet port, default 3000), LG_LISTEN (default 127.0.0.1; the home base sets its
-#      Tailscale address), LG_SB_PROOT=1 (Termux: run SilverBullet inside proot-distro Ubuntu).
+# Env: LG_HOME, LG_PORT (SilverBullet port, default 3000), LG_LISTEN (default 127.0.0.1),
+#      LG_SB_PROOT=1 (Termux: run SilverBullet inside proot-distro Ubuntu).
 set -uo pipefail
 LG_HOME="${LG_HOME:-$HOME/lifegraph}"
 LG_PORT="${LG_PORT:-3000}"
@@ -16,13 +16,24 @@ if [ -e "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null; then
   echo "Life Graph is already running (pid $(cat "$LOCK"))."; exit 0
 fi
 echo $$ > "$LOCK"
-trap 'rm -f "$LOCK"; kill 0' EXIT INT TERM
+# Stop only what this script started (never the whole process group: a boot script may run other things too).
+stop_all() {
+  trap - EXIT INT TERM
+  local j kids
+  for j in $(jobs -p); do
+    kids=$(pgrep -P "$j" 2>/dev/null || true)
+    kill "$j" 2>/dev/null
+    [ -n "$kids" ] && kill $kids 2>/dev/null
+  done
+  rm -f "$LOCK"
+  exit 0
+}
+trap stop_all EXIT INT TERM
 
 run_sb() {
   if [ "${LG_SB_PROOT:-0}" = 1 ]; then
-    # Termux's home is /termux inside Ubuntu (see docs/install.md)
-    proot-distro login ubuntu --bind "$HOME:/termux" -- \
-      "/termux/${SB#"$HOME"/}" -L "$LG_LISTEN" -p "$LG_PORT" "/termux/${LG_HOME#"$HOME"/}/sbdata"
+    # Termux's home is bound at the same path inside Ubuntu, so the space path in spaces.json works in both.
+    proot-distro login ubuntu --bind "$HOME:$HOME" -- "$SB" -L "$LG_LISTEN" -p "$LG_PORT" "$LG_HOME/sbdata"
   else
     "$SB" -L "$LG_LISTEN" -p "$LG_PORT" "$LG_HOME/sbdata"
   fi

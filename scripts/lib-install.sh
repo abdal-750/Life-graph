@@ -20,10 +20,22 @@ JSON
   )
 }
 
+# JOIN=1 (installer flag --join): this device joins an existing setup, so its starter pages come from Syncthing.
 prepare_space() {
   step "Preparing the notes folder $LG_HOME/space"
   run mkdir -p "$LG_HOME/space"
-  run bash "$ROOT/scripts/new-space.sh" "$LG_HOME/space"
+  if [ "${JOIN:-0}" = 1 ]; then run bash "$ROOT/scripts/new-space.sh" --join "$LG_HOME/space"
+  else run bash "$ROOT/scripts/new-space.sh" "$LG_HOME/space"; fi
+}
+
+parse_flags() {
+  for a in "$@"; do
+    case "$a" in
+      --dry-run) DRY=1 ;;
+      --join) JOIN=1 ;;
+      *) echo "unknown option: $a" >&2; exit 2 ;;
+    esac
+  done
 }
 
 setup_syncthing() {

@@ -4,9 +4,11 @@ export interface PageInfo { name: string; meta: NoteMeta }
 export interface LinkInfo { from: string; to: string }
 export interface GraphOptions { areas?: string[]; types?: NoteType[]; cap: number }
 export interface GraphNode { id: string; area: string | null; color: string; degree: number; type: NoteType; unknownArea: boolean }
-export interface GraphData { nodes: GraphNode[]; links: { source: string; target: string }[]; hidden: number }
+export interface GraphData { nodes: GraphNode[]; links: { source: string; target: string }[]; hidden: number; unknownAreas: number }
 
 export const UNSORTED = "Unsorted";
+/** Filter key for notes whose area is not on the Life Areas page (renamed or deleted area). */
+export const UNKNOWN_AREA = "Unknown area";
 
 /** Pages + links → graph nodes/edges, filtered by area/type and capped to the most-linked pages. */
 export function buildGraph(pages: PageInfo[], links: LinkInfo[], settings: Settings, opts: GraphOptions): GraphData {
@@ -16,7 +18,8 @@ export function buildGraph(pages: PageInfo[], links: LinkInfo[], settings: Setti
 
   const shown = new Map<string, PageInfo>();
   for (const page of pages) {
-    const areaKey = page.meta.area ?? UNSORTED;
+    const area = page.meta.area;
+    const areaKey = area === undefined ? UNSORTED : colors.has(area) ? area : UNKNOWN_AREA;
     if (areaFilter && !areaFilter.has(areaKey)) continue;
     if (typeFilter && !typeFilter.has(page.meta.type)) continue;
     shown.set(page.name, page);
@@ -51,5 +54,5 @@ export function buildGraph(pages: PageInfo[], links: LinkInfo[], settings: Setti
   const graphLinks = [...edges.values()]
     .filter(([s, t]) => kept.has(s) && kept.has(t))
     .map(([source, target]) => ({ source, target }));
-  return { nodes, links: graphLinks, hidden: shown.size - kept.size };
+  return { nodes, links: graphLinks, hidden: shown.size - kept.size, unknownAreas: nodes.filter((n) => n.unknownArea).length };
 }

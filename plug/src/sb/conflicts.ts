@@ -66,12 +66,22 @@ export async function openConflicts() {
   await editor.showPanel("modal", 1, `${STYLE}${blocks.join("")}`, script);
 }
 
-/** Applies one resolution; never deletes the original page. Re-opens the list afterwards. */
+/**
+ * Applies one resolution; never deletes the original page. The copy is read fresh: if it can't be read
+ * (already resolved elsewhere, or a stale list) nothing is written. Re-opens the list afterwards.
+ */
 export async function resolveConflict(copy: string, resolution: Resolution) {
   const c = findConflicts([copy])[0];
   if (!c) return;
-  const ops = resolutionOps(c, resolution, await readText(c.copy));
-  if (ops.write) await space.writeFile(ops.write.path, encoder.encode(ops.write.text));
-  for (const p of ops.delete ?? []) if (p !== c.original) await space.deleteFile(p);
+  try {
+    const existing = new Set((await space.listFiles()).map((f) => f.name));
+    if (!existing.has(c.copy)) throw new Error("That conflict was already resolved.");
+    const copyText = decoder.decode(await space.readFile(c.copy));
+    const ops = resolutionOps(c, resolution, copyText, existing);
+    if (ops.write) await space.writeFile(ops.write.path, encoder.encode(ops.write.text));
+    for (const p of ops.delete ?? []) if (p !== c.original) await space.deleteFile(p);
+  } catch (e) {
+    await editor.flashNotification((e as Error).message, "error");
+  }
   await openConflicts();
 }

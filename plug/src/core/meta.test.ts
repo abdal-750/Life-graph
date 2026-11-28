@@ -50,4 +50,8 @@ describe("meta", () => {
     expect(setType("---\ntags: x\n---\n## Goal\n", "project")).toBe("---\ntags: x\ntype: project\n---\n## Goal\n");
     expect(setType("", "person")).toBe("---\ntype: person\n---\n");
   });
+  it("setArea fills an empty frontmatter block instead of adding a second one", () => {
+    expect(setArea("---\n---\nbody\n", "Work")).toBe("---\narea: Work\n---\nbody\n");
+    expect(splitFrontmatter("---\n---\nbody")).toEqual({ data: {}, body: "body", ok: true });
+  });
 });
