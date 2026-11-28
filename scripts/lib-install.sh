@@ -33,9 +33,17 @@ parse_flags() {
     case "$a" in
       --dry-run) DRY=1 ;;
       --join) JOIN=1 ;;
+      --claude) CLAUDE=1 ;;
       *) echo "unknown option: $a" >&2; exit 2 ;;
     esac
   done
+}
+
+# --claude: a login account plus Claude's MCP connection (scripts/claude-account.sh).
+setup_claude() {
+  [ "${CLAUDE:-0}" = 1 ] || return 0
+  step "Creating a login and turning on the Claude connection"
+  run bash "$ROOT/scripts/claude-account.sh"
 }
 
 setup_syncthing() {

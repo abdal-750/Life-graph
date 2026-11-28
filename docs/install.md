@@ -89,7 +89,10 @@ write the journal, sort the inbox and prepare the weekly review.
 - **Claude Code on the laptop:** SilverBullet Desktop → Settings → Advanced → MCP → on. Then
   `claude mcp add --transport http silverbullet http://127.0.0.1:3999/.mcp`.
   Note: Desktop's MCP has no sign-in; any program on the laptop can use it while it's on.
-- **Claude Code against the home base:** turn on MCP in the Dashboard (Settings → APIs),
+- **Claude Code on the phone:** install with `--claude` (or run `bash scripts/claude-account.sh` later), then
+  `claude mcp add --transport http silverbullet http://127.0.0.1:3000/.mcp` and `/mcp` to sign in.
+  See `docs/android-quickstart.md`, step 8.
+- **Claude Code against the home base:** install it with `--claude` (or run `bash scripts/claude-account.sh`), then
   `claude mcp add --transport http silverbullet https://<base>.<tailnet>.ts.net/.mcp`, then `/mcp` to sign in.
 - **claude.ai / Claude app:** only through the home base. Run `tailscale funnel --bg 3000` there (instead of
   `serve`) and add `https://<base>.<tailnet>.ts.net/.mcp` as a custom connector (Settings → Connectors). This makes

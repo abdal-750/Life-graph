@@ -25,8 +25,12 @@ Username: your GitHub username. Password: the token.
 
 ```
 cd ~/Life-graph
-bash scripts/install-termux.sh
+bash scripts/install-termux.sh --claude
 ```
+
+`--claude` also asks you to choose a username and password: the notes then need a sign-in (Chrome stays signed
+in for 30 days) and Claude can be connected (step 8). Leave `--claude` out if you don't want that; you can add it
+later with `bash scripts/claude-account.sh`.
 
 It takes a few minutes: it updates Termux, installs Syncthing, downloads SilverBullet and checks that it runs.
 If SilverBullet can't run directly in Termux, it runs it inside the Ubuntu you already have for Claude Code
@@ -47,7 +51,8 @@ row: CTRL, then c).
 
 1. In **Chrome**, open `http://127.0.0.1:3000`.
 2. Chrome menu (⋮) → **Add to Home screen** → Install. From now on use the icon.
-3. On the home page you'll see the inbox line, **Unsorted** and **Life Areas**.
+3. If you used `--claude`, sign in with your username and password.
+4. On the home page you'll see the inbox line, **Unsorted** and **Life Areas**.
 
 Things to try:
 - **Run a command**: tap the command button in the top bar (or the `>` icon), type `Life Graph`.
@@ -77,6 +82,23 @@ bash scripts/new-space.sh --join ~/lifegraph/space
 
 Your notes and any templates you edited are kept.
 
+## 8. Let Claude add notes (Claude Code on this phone)
+
+If you installed without `--claude`: stop Life Graph (Ctrl+C), run `bash ~/Life-graph/scripts/claude-account.sh`,
+choose a username and password, and start Life Graph again.
+
+Then in Claude Code on the phone (inside Ubuntu, where you run it for the WhatsApp bot):
+
+```
+claude mcp add --transport http silverbullet http://127.0.0.1:3000/.mcp
+```
+
+Type `/mcp` in Claude Code, choose **silverbullet**, and sign in. A browser page opens; log in and press
+**Allow**. Now try: "add to my journal: …", "create a project note for …", "sort my inbox".
+
+What Claude reads through this connection goes to Anthropic like any Claude conversation. Notes with
+`private: true` in their frontmatter are skipped when sorting.
+
 ## If something goes wrong
 
 - Logs (they hold no note text from Life Graph itself): `tail -n 30 ~/lifegraph/logs/silverbullet.log` and
@@ -86,7 +108,7 @@ Your notes and any templates you edited are kept.
 
 ## Not on the phone yet
 
-- **Claude adding notes on the phone**: SilverBullet's Claude connection needs an account with a sign-in, and
-  this phone-only setup has none. That's the next step if you want it.
+- **claude.ai / the Claude app** (not Claude Code): needs an always-on home base reachable from the internet;
+  see `docs/install.md`.
 - **Syncing**: once you have a laptop or home base, see `docs/install.md` ("Pairing devices"), and install the
   other devices with `--join`.

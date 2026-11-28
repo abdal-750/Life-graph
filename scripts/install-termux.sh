@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Android phone (Termux): this phone's own SilverBullet + Syncthing. Run inside Termux.
-# Usage: bash scripts/install-termux.sh [--join] [--dry-run]   (--join: another device already has your notes)
+# Usage: bash scripts/install-termux.sh [--join] [--claude] [--dry-run]
+#   --join: another device already has your notes   --claude: login + Claude (MCP) connection
 set -euo pipefail
 . "$(dirname "$0")/lib-install.sh"
 parse_flags "$@"
@@ -33,6 +34,7 @@ step "Configuring SilverBullet for this phone only (localhost, no account)"
 write_local_sbdata
 setup_syncthing
 run sh -c "echo LG_SB_PROOT=$PROOT > '$LG_HOME/device.env'"
+setup_claude
 
 cat <<MSG
 

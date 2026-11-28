@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Home base (an always-on Linux computer): SilverBullet with an account, Syncthing, optional claude.ai access.
-# Usage: bash scripts/install-base.sh [--join] [--dry-run]   (--join: another device already has your notes)
+# Usage: bash scripts/install-base.sh [--join] [--claude] [--dry-run]
+#   --join: another device already has your notes   --claude: login + Claude (MCP) connection
 # Env: LG_HOME (default ~/lifegraph), LG_ADMIN=user:password (otherwise asked).
 set -euo pipefail
 . "$(dirname "$0")/lib-install.sh"
@@ -22,6 +23,7 @@ elif [ ! -e "$LG_HOME/sbdata/users.json" ]; then
   chmod 600 "$LG_HOME/sbdata/"*.json
 fi
 setup_syncthing
+setup_claude
 
 cat <<'MSG'
 
