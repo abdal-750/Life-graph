@@ -1,0 +1,33 @@
+name: Release lifegraph
+# Builds the single-file lifegraph program for every computer and attaches it to a GitHub release.
+# Run: push a tag like v0.2.0, or "Run workflow" on the Actions tab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test ./...
+      - name: Build
+        run: |
+          mkdir -p dist
+          V="${GITHUB_REF_NAME}"
+          for t in windows/amd64 windows/arm64 darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 android/arm64; do
+            os=${t%/*}; arch=${t#*/}; ext=""; [ "$os" = windows ] && ext=.exe
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$V" \
+              -o "dist/lifegraph-$os-$arch$ext" ./cmd/lifegraph
+          done
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != tag ]; then TAG="build-${GITHUB_RUN_NUMBER}"; fi
+          gh release create "$TAG" dist/* --title "Life Graph $TAG" --notes-file docs/release-notes.md --target "$GITHUB_SHA"
