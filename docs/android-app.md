@@ -20,7 +20,7 @@ same phone (Termux, see `android-quickstart.md`) or, later, to a home base over 
 
 | Widget | What it does |
 |---|---|
-| Quick note | **✎ Note** opens a small box to type a note; **🎤 Voice** opens it listening. Saved notes go to **Unsorted**. Speech uses the phone's own recognizer (offline when the language pack is downloaded). |
+| Quick note | **✎ Note** opens a small box to type a note; **🎤 Voice** opens it listening. Saved notes go to **Unsorted**. Voice is recognised **on the phone only** (Android 12+); if your language's offline speech pack isn't downloaded the app tells you where to get it instead of sending audio anywhere. |
 | Today | Today's journal. Tap to open it, **+** to add a line under *Notes* (typed or spoken). |
 | Inbox | How many notes are unsorted and how many sync conflicts there are. Tap to open **Unsorted**. |
 | To-do | Open `- [ ]` tasks from all your notes. Tap one to tick it off in its note. ↻ refreshes. |

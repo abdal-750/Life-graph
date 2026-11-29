@@ -46,7 +46,16 @@ public struct API: Sendable {
 
     public func journal(_ text: String) async throws { _ = try await call("POST", "/api/journal", body: ["text": text]) }
 
-    public func toggle(_ t: LGTask) async throws {
-        _ = try await call("POST", "/api/tasks/toggle", body: ["page": t.page, "line": t.line, "text": t.text])
+    /// Widgets only ever tick, so a double tap can't undo it.
+    public func tick(_ t: LGTask) async throws {
+        _ = try await call("POST", "/api/tasks/toggle", body: tickBody(t))
     }
+}
+
+public func tickBody(_ t: LGTask) -> [String: Any] { ["page": t.page, "line": t.line, "text": t.text, "done": true] }
+
+/// Dictation adds to what was already typed instead of replacing it.
+public func dictated(prefix: String, spoken: String) -> String {
+    let p = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
+    return p.isEmpty ? spoken : p + " " + spoken
 }

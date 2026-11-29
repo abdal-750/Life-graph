@@ -141,21 +141,92 @@ func TestAppendJournalCreatesFromTemplateAndAppendsUnderNotes(t *testing.T) {
 	}
 }
 
-func TestToggleTaskChecksTheExactLine(t *testing.T) {
+func TestSetTaskChecksTheExactLine(t *testing.T) {
 	d := space(t)
-	if err := ToggleTask(d, "Loose", 2, "buy seeds"); err != nil {
+	if err := SetTask(d, "Loose", 2, "buy seeds", true); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, d, "Loose.md"); !strings.Contains(got, "- [x] buy seeds") {
 		t.Fatalf("not ticked: %q", got)
 	}
-	if err := ToggleTask(d, "Loose", 2, "something else"); err == nil {
+	if err := SetTask(d, "Loose", 2, "something else", true); err == nil {
 		t.Fatal("toggled a line whose text changed")
 	}
-	if err := ToggleTask(d, "../outside", 1, "x"); err == nil {
+	if err := SetTask(d, "../outside", 1, "x", true); err == nil {
 		t.Fatal("path escaped the space")
 	}
-	if err := ToggleTask(d, "Library/Std/X", 1, "library task"); err == nil {
+	if err := SetTask(d, "Library/Std/X", 1, "library task", true); err == nil {
 		t.Fatal("edited a library page")
+	}
+}
+
+func TestWritesAreAtomicReplacements(t *testing.T) {
+	d := space(t)
+	_ = AppendJournal(d, "first", now)
+	p := filepath.Join(d, "Journal", "2026-11-29.md")
+	before, _ := os.Stat(p)
+	_ = AppendJournal(d, "second", now)
+	after, _ := os.Stat(p)
+	if os.SameFile(before, after) {
+		t.Fatal("journal rewritten in place (a crash could leave it truncated); expected temp file + rename")
+	}
+	entries, _ := os.ReadDir(filepath.Join(d, "Journal"))
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") {
+			t.Fatalf("leftover temp file %s", e.Name())
+		}
+	}
+}
+
+func TestConcurrentAppendsKeepEveryLine(t *testing.T) {
+	d := space(t)
+	done := make(chan struct{})
+	for i := 0; i < 20; i++ {
+		go func(i int) { _ = AppendJournal(d, "line "+strings.Repeat("x", i), now); done <- struct{}{} }(i)
+	}
+	for i := 0; i < 20; i++ {
+		<-done
+	}
+	if n := strings.Count(read(t, d, "Journal/2026-11-29.md"), "\n- line"); n != 20 {
+		t.Fatalf("lost appends: %d of 20 kept", n)
+	}
+}
+
+func TestCaptureTitleIsShortForLongWordlessText(t *testing.T) {
+	d := space(t)
+	p, err := Capture(d, strings.Repeat("字", 400), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len([]rune(p)); n > 80 {
+		t.Fatalf("title %d runes", n)
+	}
+	p2, err := Capture(d, "https://example.com/"+strings.Repeat("a", 300), now)
+	if err != nil || len(p2) > 120 {
+		t.Fatalf("url capture: %q %v", p2, err)
+	}
+}
+
+func TestErrorsDoNotLeakPaths(t *testing.T) {
+	d := space(t)
+	if err := SetTask(d, "Missing", 1, "x", true); err == nil || strings.Contains(err.Error(), d) {
+		t.Fatalf("error leaks path or is nil: %v", err)
+	}
+}
+
+func TestSetTaskOnlyMovesToTheRequestedState(t *testing.T) {
+	d := space(t)
+	if err := SetTask(d, "Loose", 2, "buy seeds", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetTask(d, "Loose", 2, "buy seeds", true); err != nil { // double tap
+		t.Fatal(err)
+	}
+	if got := read(t, d, "Loose.md"); !strings.Contains(got, "- [x] buy seeds") {
+		t.Fatalf("double tap un-ticked: %q", got)
+	}
+	_ = SetTask(d, "Loose", 2, "buy seeds", false)
+	if got := read(t, d, "Loose.md"); !strings.Contains(got, "- [ ] buy seeds") {
+		t.Fatalf("untick failed: %q", got)
 	}
 }

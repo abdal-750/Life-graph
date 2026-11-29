@@ -68,3 +68,23 @@ fun journalPreview(text: String, max: Int): String {
     if (s.isEmpty()) return "Nothing yet today. Tap + to add."
     return if (s.length <= max) s else s.take(max) + "…"
 }
+
+/** Only pages on the notes server open inside the app; everything else goes to the browser. */
+fun staysInApp(notesUrl: String, url: String): Boolean = runCatching {
+    val a = java.net.URI(notesUrl)
+    val b = java.net.URI(url)
+    fun port(u: java.net.URI) = if (u.port != -1) u.port else if (u.scheme == "https") 443 else 80
+    a.scheme == b.scheme && a.host.equals(b.host, ignoreCase = true) && port(a) == port(b)
+}.getOrDefault(false)
+
+enum class Voice { ON_DEVICE, NEEDS_OFFLINE_PACK, UNSUPPORTED }
+
+/** Speech must stay on the phone: only Android 12+ can guarantee on-device recognition. */
+fun voiceMode(sdk: Int, onDeviceAvailable: Boolean): Voice = when {
+    sdk < 31 -> Voice.UNSUPPORTED
+    onDeviceAvailable -> Voice.ON_DEVICE
+    else -> Voice.NEEDS_OFFLINE_PACK
+}
+
+/** Widgets only ever tick: a double tap must not undo it. */
+fun tickBody(t: Task): JSONObject = JSONObject().put("page", t.page).put("line", t.line).put("text", t.text).put("done", true)

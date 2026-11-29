@@ -9,6 +9,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,7 +42,24 @@ const (
 // Assets are the download URLs and executable names for one platform.
 type Assets struct {
 	SBURL, STURL string
+	SBSum, STSum string // sha256 of the downloads
 	SBExe, STExe string
+}
+
+// sums are the sha256 of every pinned download (Syncthing's match its signed sha256sum.txt.asc).
+// Update together with SBVersion/STVersion.
+var sums = map[string]string{
+	"silverbullet-server-windows-x86_64.zip": "d34ffbfcc9e11e53ca559491b3fa44de8604420911c5342f0804a0aa051ff458",
+	"silverbullet-server-darwin-aarch64.zip": "d89f24792bf7232e46d883a3a781561624d3fb3b67eb5c4c228b6d37db5cee65",
+	"silverbullet-server-darwin-x86_64.zip":  "b83e1e46c6a8370c4be58da9560b10e912c77ad699f38b91ff4f8d2834be1141",
+	"silverbullet-server-linux-x86_64.zip":   "daf4455383dbb90176c0abc7d70095b15dc88e71cf411cd29f0bcc56a7f08f14",
+	"silverbullet-server-linux-aarch64.zip":  "c5bc246e8e6fb1b1c6f68cd335d68b4752cafda10368d011eb61d83627f57380",
+	"syncthing-windows-amd64-v2.1.7.zip":     "3ce7da770f546a8d02b65b2e7ee31f2a3b8b7c3f990ede045590cca4172ecfe1",
+	"syncthing-windows-arm64-v2.1.7.zip":     "d535ffd611b3af223de64bc5dfc60c378881eb13d5c8ecb1431b7407094c15ff",
+	"syncthing-macos-arm64-v2.1.7.zip":       "2df075b463231a307c91da657157beaed06383a941ba7ea04d33d536e3c4af38",
+	"syncthing-macos-amd64-v2.1.7.zip":       "b8be90176d0f24daebae7b5aaddac52ebfae395df6d99f5e0e54656db00868cb",
+	"syncthing-linux-amd64-v2.1.7.tar.gz":    "2edc416e7ed136b7c858ed5f3f02a3b8316589605e54c380228ceea7acbf0142",
+	"syncthing-linux-arm64-v2.1.7.tar.gz":    "48e456690cd2b97e7d26b02b5ac35f62a3b36172267b144cfeaf02c993ab955c",
 }
 
 func assetsFor(goos, goarch string) (Assets, error) {
@@ -66,17 +85,33 @@ func assetsFor(goos, goarch string) (Assets, error) {
 	default:
 		return Assets{}, fmt.Errorf("%s/%s is not supported", goos, goarch)
 	}
+	sbFile := fmt.Sprintf("silverbullet-server-%s-%s.zip", sbOS, sbArch)
+	stFile := fmt.Sprintf("syncthing-%s-%s-v%s.%s", stOS, stArch, STVersion, ext)
 	return Assets{
-		SBURL: fmt.Sprintf("https://github.com/silverbulletmd/silverbullet/releases/download/%s/silverbullet-server-%s-%s.zip", SBVersion, sbOS, sbArch),
-		STURL: fmt.Sprintf("https://github.com/syncthing/syncthing/releases/download/v%s/syncthing-%s-%s-v%s.%s", STVersion, stOS, stArch, STVersion, ext),
+		SBURL: fmt.Sprintf("https://github.com/silverbulletmd/silverbullet/releases/download/%s/%s", SBVersion, sbFile),
+		STURL: fmt.Sprintf("https://github.com/syncthing/syncthing/releases/download/v%s/%s", STVersion, stFile),
+		SBSum: sums[sbFile],
+		STSum: sums[stFile],
 		SBExe: "silverbullet" + exe,
 		STExe: "syncthing" + exe,
 	}, nil
 }
 
+var httpClient = &http.Client{Timeout: 15 * time.Minute}
+
+// downloadVerified downloads like downloadBinary but refuses the file unless its sha256 matches.
+func downloadVerified(url, sum, exe, dst string) error {
+	if len(sum) != 64 {
+		return fmt.Errorf("no checksum known for %s", path.Base(url))
+	}
+	return download(url, sum, exe, dst)
+}
+
 // downloadBinary fetches a zip or tar.gz and writes the file named exe (found anywhere inside) to dst.
-func downloadBinary(url, exe, dst string) error {
-	res, err := http.Get(url)
+func downloadBinary(url, exe, dst string) error { return download(url, "", exe, dst) }
+
+func download(url, sum, exe, dst string) error {
+	res, err := httpClient.Get(url)
 	if err != nil {
 		return err
 	}
@@ -87,6 +122,12 @@ func downloadBinary(url, exe, dst string) error {
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		return err
+	}
+	if sum != "" {
+		got := sha256.Sum256(data)
+		if hex.EncodeToString(got[:]) != sum {
+			return fmt.Errorf("%s failed its checksum check; not installing it", path.Base(url))
+		}
 	}
 	var bin []byte
 	if strings.HasSuffix(url, ".zip") {
@@ -193,14 +234,15 @@ func enableMCP(serverJSON string) error {
 
 // Config controls one run.
 type Config struct {
-	Home         string // default ~/lifegraph
-	Port         int    // SilverBullet, default 3000
-	APIPort      int    // widget API, default 3001
-	SyncthingGUI string // default 127.0.0.1:8384
-	Listen       string // address SilverBullet and the API listen on, default 127.0.0.1
-	Join         bool   // another device already has the notes: no starter pages
-	Browser      bool   // open the browser when ready
-	Admin        string // "user:password": create a login + turn on Claude (MCP); empty: no change
+	Home         string      // default ~/lifegraph
+	Port         int         // SilverBullet, default 3000
+	APIPort      int         // widget API, default 3001
+	SyncthingGUI string      // default 127.0.0.1:8384
+	Listen       string      // address SilverBullet and the API listen on, default 127.0.0.1
+	Join         bool        // another device already has the notes: no starter pages
+	Browser      bool        // open the browser when ready
+	Admin        string      // "user:password": create a login + turn on Claude (MCP); empty: no change
+	AskJoin      func() bool // asked on first run when --join wasn't given: do other devices have the notes?
 	Out          io.Writer
 }
 
@@ -244,17 +286,18 @@ func Setup(c *Config) (sbBin, stBin string, err error) {
 	sbBin, stBin = filepath.Join(binDir, a.SBExe), filepath.Join(binDir, a.STExe)
 	if !versionOK(sbBin, []string{"version"}, SBVersion) {
 		c.say("Downloading SilverBullet %s…", SBVersion)
-		if err := downloadBinary(a.SBURL, a.SBExe, sbBin); err != nil {
+		if err := downloadVerified(a.SBURL, a.SBSum, a.SBExe, sbBin); err != nil {
 			return "", "", fmt.Errorf("SilverBullet download: %w", err)
 		}
 	}
 	if !versionOK(stBin, []string{"--version"}, "v"+STVersion+" ") {
 		c.say("Downloading Syncthing %s…", STVersion)
-		if err := downloadBinary(a.STURL, a.STExe, stBin); err != nil {
+		if err := downloadVerified(a.STURL, a.STSum, a.STExe, stBin); err != nil {
 			return "", "", fmt.Errorf("Syncthing download: %w", err)
 		}
 	}
 	spaceDir := filepath.Join(c.Home, "space")
+	c.Join = decideJoin(spaceDir, c)
 	if err := os.MkdirAll(spaceDir, 0o755); err != nil {
 		return "", "", err
 	}
@@ -285,6 +328,19 @@ func Setup(c *Config) (sbBin, stBin string, err error) {
 		}
 	}
 	return sbBin, stBin, nil
+}
+
+// decideJoin: on the very first run (no notes folder yet) ask whether another device already has the notes,
+// so a second computer started by double-click doesn't add starter pages that would clash with yours.
+func decideJoin(spaceDir string, c *Config) bool {
+	if c.Join {
+		return true
+	}
+	if _, err := os.Stat(spaceDir); err == nil || c.AskJoin == nil {
+		return false
+	}
+	c.Join = c.AskJoin()
+	return c.Join
 }
 
 func firstLine(b []byte) string {
@@ -359,7 +415,7 @@ func stopProcess(cmd *exec.Cmd) {
 func waitHTTP(ctx context.Context, url string, d time.Duration) bool {
 	end := time.Now().Add(d)
 	for time.Now().Before(end) && ctx.Err() == nil {
-		if r, err := http.Get(url); err == nil {
+		if r, err := (&http.Client{Timeout: 3 * time.Second}).Get(url); err == nil {
 			r.Body.Close()
 			if r.StatusCode < 500 {
 				return true
@@ -393,8 +449,10 @@ func Run(ctx context.Context, c *Config) error {
 	if err := os.MkdirAll(logs, 0o700); err != nil {
 		return err
 	}
-	if !portFree(c.Listen, c.Port) {
-		return fmt.Errorf("port %d is busy: is Life Graph already running?", c.Port)
+	for _, port := range []int{c.Port, c.APIPort} {
+		if !portFree(c.Listen, port) {
+			return fmt.Errorf("port %d is busy: is Life Graph already running?", port)
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -404,7 +462,8 @@ func Run(ctx context.Context, c *Config) error {
 	})
 	supervise(ctx, &wg, "Syncthing", filepath.Join(logs, "syncthing.log"), func() *exec.Cmd {
 		cmd := exec.Command(stBin, "serve", "--home", filepath.Join(c.Home, "syncthing"), "--no-browser", "--gui-address="+c.SyncthingGUI)
-		cmd.Env = append(os.Environ(), "STNODEFAULTFOLDER=1")
+		// STNORESTART: one process, no monitor that could outlive us; we do the restarting.
+		cmd.Env = append(os.Environ(), "STNODEFAULTFOLDER=1", "STNORESTART=1")
 		return cmd
 	})
 	token, err := api.LoadOrCreateToken(filepath.Join(c.Home, "api-token"))

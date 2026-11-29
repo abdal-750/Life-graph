@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	lifegraph "github.com/abdal-750/life-graph"
 )
@@ -62,5 +63,17 @@ func TestRerunKeepsOwnerEditsAndUpdatesManagedFiles(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(plug); string(b) == "old" {
 		t.Fatal("plug not updated")
+	}
+}
+
+func TestPrepareLeavesUnchangedFilesAlone(t *testing.T) {
+	d := t.TempDir()
+	_ = Prepare(lifegraph.Library, d, false)
+	plug := filepath.Join(d, "Library/LifeGraph/lifegraph.plug.js")
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	_ = os.Chtimes(plug, old, old)
+	_ = Prepare(lifegraph.Library, d, false)
+	if st, _ := os.Stat(plug); !st.ModTime().Equal(old) {
+		t.Fatal("unchanged plug rewritten on every start (Syncthing churn)")
 	}
 }

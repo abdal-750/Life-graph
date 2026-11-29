@@ -3,6 +3,7 @@
 package space
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -53,6 +54,9 @@ func copyFile(lib fs.FS, src, dst string, replace bool) error {
 	b, err := fs.ReadFile(lib, src)
 	if err != nil {
 		return err
+	}
+	if cur, err := os.ReadFile(dst); err == nil && bytes.Equal(cur, b) {
+		return nil // unchanged: don't touch it (Syncthing would resend it to every device)
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err

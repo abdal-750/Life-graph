@@ -2,9 +2,9 @@ package launcher
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
-	"archive/zip"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -134,5 +134,50 @@ func TestDownloadPicksTheTopLevelBinaryNotAScriptWithTheSameName(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(dst); string(b) != "real binary" {
 		t.Fatalf("got %q", b)
+	}
+}
+
+func TestEveryAssetHasAChecksum(t *testing.T) {
+	for _, p := range [][2]string{{"windows", "amd64"}, {"windows", "arm64"}, {"darwin", "arm64"}, {"darwin", "amd64"}, {"linux", "amd64"}, {"linux", "arm64"}} {
+		a, _ := assetsFor(p[0], p[1])
+		if len(a.SBSum) != 64 || len(a.STSum) != 64 {
+			t.Errorf("%v: missing checksum %q %q", p, a.SBSum, a.STSum)
+		}
+	}
+}
+
+func TestDownloadRejectsAWrongChecksum(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	f, _ := zw.Create("x/syncthing.exe")
+	_, _ = f.Write([]byte("tampered"))
+	_ = zw.Close()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(buf.Bytes()) }))
+	defer ts.Close()
+	dst := filepath.Join(t.TempDir(), "syncthing.exe")
+	err := downloadVerified(ts.URL+"/x.zip", strings.Repeat("0", 64), "syncthing.exe", dst)
+	if err == nil {
+		t.Fatal("accepted a download with the wrong checksum")
+	}
+	if _, statErr := os.Stat(dst); statErr == nil {
+		t.Fatal("wrote the unverified binary")
+	}
+}
+
+func TestFirstRunAsksWhetherNotesExistElsewhere(t *testing.T) {
+	d := t.TempDir()
+	asked := 0
+	c := &Config{AskJoin: func() bool { asked++; return true }}
+	if !decideJoin(filepath.Join(d, "space"), c) || asked != 1 {
+		t.Fatalf("fresh folder: join=%v asked=%d", c.Join, asked)
+	}
+	_ = os.MkdirAll(filepath.Join(d, "space"), 0o755)
+	c2 := &Config{AskJoin: func() bool { asked++; return true }}
+	if decideJoin(filepath.Join(d, "space"), c2) || asked != 1 {
+		t.Fatal("asked again on an existing folder")
+	}
+	c3 := &Config{Join: true, AskJoin: func() bool { asked++; return false }}
+	if !decideJoin(filepath.Join(d, "new"), c3) || asked != 1 {
+		t.Fatal("asked although --join was given")
 	}
 }

@@ -131,7 +131,7 @@ class TasksWidget : LgWidget() {
         val task = Task(intent.getStringExtra("page") ?: return, intent.getIntExtra("line", 0), intent.getStringExtra("text") ?: return)
         val pending = goAsync()
         Thread {
-            val r = runCatching { Api(Settings(ctx)).toggle(task) }
+            val r = runCatching { Api(Settings(ctx)).tick(task) }
             android.os.Handler(ctx.mainLooper).post {
                 if (r.isFailure) Toast.makeText(ctx, r.exceptionOrNull()?.message ?: "Couldn't update", Toast.LENGTH_LONG).show()
                 Widgets.refreshAll(ctx)

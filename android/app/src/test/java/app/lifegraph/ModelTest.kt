@@ -59,3 +59,25 @@ class ModelTest {
         assertEquals("Nothing yet today. Tap + to add.", journalPreview("", 100))
     }
 }
+
+class PolicyTest {
+    @Test fun linksOnTheNotesServerStayInTheApp() {
+        assertTrue(staysInApp("http://127.0.0.1:3000", "http://127.0.0.1:3000/Journal/x"))
+        assertTrue(!staysInApp("http://127.0.0.1:3000", "https://example.com/page"))
+        assertTrue(!staysInApp("http://127.0.0.1:3000", "http://127.0.0.1:8384/"))
+    }
+
+    @Test fun voiceOnlyOnDevice() {
+        assertEquals(Voice.ON_DEVICE, voiceMode(sdk = 33, onDeviceAvailable = true))
+        assertEquals(Voice.NEEDS_OFFLINE_PACK, voiceMode(sdk = 33, onDeviceAvailable = false))
+        assertEquals(Voice.UNSUPPORTED, voiceMode(sdk = 30, onDeviceAvailable = false))
+    }
+
+    @Test fun tickRequestAlwaysAsksForDone() {
+        val b = tickBody(Task("Todo", 2, "water"))
+        assertEquals("Todo", b.getString("page"))
+        assertEquals(2, b.getInt("line"))
+        assertEquals("water", b.getString("text"))
+        assertEquals(true, b.getBoolean("done"))
+    }
+}

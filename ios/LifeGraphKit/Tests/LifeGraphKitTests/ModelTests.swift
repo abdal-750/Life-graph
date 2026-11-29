@@ -43,3 +43,17 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(journalPreview("", max: 10), "Nothing yet today. Tap + to add.")
     }
 }
+
+final class PolicyTests: XCTestCase {
+    func testTickAlwaysAsksForDone() {
+        let b = tickBody(LGTask(page: "Todo", line: 2, text: "water"))
+        XCTAssertEqual(b["page"] as? String, "Todo")
+        XCTAssertEqual(b["line"] as? Int, 2)
+        XCTAssertEqual(b["done"] as? Bool, true)
+    }
+    func testDictationAppendsToTypedText() {
+        XCTAssertEqual(dictated(prefix: "", spoken: "hello"), "hello")
+        XCTAssertEqual(dictated(prefix: "typed", spoken: "hello"), "typed hello")
+        XCTAssertEqual(dictated(prefix: "typed ", spoken: "hello"), "typed hello")
+    }
+}

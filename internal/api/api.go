@@ -119,11 +119,13 @@ func (s *Server) Handler() http.Handler {
 			Page string
 			Line int
 			Text string
+			Done *bool // default true: widgets only ever tick
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		if err := notes.ToggleTask(s.Dir, in.Page, in.Line, in.Text); err != nil {
+		done := in.Done == nil || *in.Done
+		if err := notes.SetTask(s.Dir, in.Page, in.Line, in.Text, done); err != nil {
 			writeJSON(w, 409, map[string]string{"error": err.Error()})
 			return
 		}

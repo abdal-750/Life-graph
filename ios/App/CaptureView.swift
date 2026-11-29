@@ -20,7 +20,7 @@ struct CaptureView: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
                 if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                 HStack {
-                    Button { listener.isListening ? listener.stop() : listener.start { text = $0 } } label: {
+                    Button { listener.isListening ? listener.stop() : startListening() } label: {
                         Label(listener.isListening ? "Stop" : "Speak", systemImage: listener.isListening ? "stop.circle" : "mic")
                     }.buttonStyle(.bordered)
                     Spacer()
@@ -32,9 +32,15 @@ struct CaptureView: View {
             .navigationTitle(mode.journal ? "Add to today" : "Quick note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { listener.stop(); dismiss() } } }
-            .onAppear { if mode.voice { listener.start { text = $0 } } }
+            .onAppear { if mode.voice { startListening() } }
+            .onChange(of: listener.problem) { _, p in if let p { error = p } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func startListening() {
+        let prefix = text
+        listener.start { text = dictated(prefix: prefix, spoken: $0) }
     }
 
     private func save(journal: Bool) async {
@@ -55,6 +61,7 @@ struct CaptureView: View {
 
 @Observable final class Listener {
     var isListening = false
+    var problem: String?
     private let engine = AVAudioEngine()
     private var task: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -70,10 +77,15 @@ struct CaptureView: View {
     }
 
     private func begin(_ onText: @escaping (String) -> Void) {
-        guard let rec = SFSpeechRecognizer(), rec.isAvailable else { return }
+        guard let rec = SFSpeechRecognizer(), rec.isAvailable else { problem = "Speech recognition isn't available."; return }
+        // Speech must stay on the iPhone: refuse rather than send audio to a server.
+        guard rec.supportsOnDeviceRecognition else {
+            problem = "On-device dictation isn't available for this language on this iPhone, so voice notes are off."
+            return
+        }
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
-        if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+        req.requiresOnDeviceRecognition = true
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
@@ -97,6 +109,7 @@ struct CaptureView: View {
         engine.inputNode.removeTap(onBus: 0)
         request?.endAudio()
         task?.cancel()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         isListening = false
     }
 }

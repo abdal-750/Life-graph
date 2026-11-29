@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -290,7 +292,11 @@ func Capture(dir, text string, now time.Time) (string, error) {
 	if len(words) > 6 {
 		words = words[:6]
 	}
-	base := strings.TrimSpace("Capture " + now.Format("2006-01-02 1504") + " " + strings.Join(words, " "))
+	title := []rune(strings.Join(words, " "))
+	if len(title) > 50 { // long text without spaces (a URL, CJK) must still make a valid file name
+		title = []rune(strings.TrimSpace(string(title[:50])))
+	}
+	base := strings.TrimSpace("Capture " + now.Format("2006-01-02 1504") + " " + string(title))
 	name := base
 	for n := 2; ; n++ {
 		p, err := pagePath(dir, name)
@@ -303,7 +309,7 @@ func Capture(dir, text string, now time.Time) (string, error) {
 			continue
 		}
 		if err != nil {
-			return "", err
+			return "", errors.New("couldn't save the note")
 		}
 		_, werr := f.WriteString("---\ntype: note\n---\n" + text + "\n")
 		cerr := f.Close()
@@ -314,76 +320,142 @@ func Capture(dir, text string, now time.Time) (string, error) {
 // AppendJournal adds "- text" at the end of the "## Notes" section of the day's journal, creating the page from
 // the Journal template when it doesn't exist yet.
 func AppendJournal(dir, text string, now time.Time) error {
-	text = strings.TrimSpace(strings.ReplaceAll(text, "\n", " "))
+	text = strings.TrimSpace(strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(text))
 	if text == "" {
 		return errors.New("nothing to add")
 	}
 	p, _ := pagePath(dir, "Journal/"+now.Format("2006-01-02"))
-	content := ""
-	if b, err := os.ReadFile(p); err == nil {
-		content = string(b)
-	} else if t, err := os.ReadFile(filepath.Join(dir, "Library", "LifeGraph", "Templates", "Journal.md")); err == nil {
-		content = string(t)
-	} else {
-		content = "---\ntype: journal\n---\n## Notes\n"
-	}
-	lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
-	start := -1
-	for i, l := range lines {
-		if strings.TrimSpace(l) == "## Notes" {
-			start = i
-			break
-		}
-	}
-	if start == -1 {
-		lines = append(lines, "", "## Notes")
-		start = len(lines) - 1
-	}
-	end := len(lines)
-	for i := start + 1; i < len(lines); i++ {
-		if strings.HasPrefix(lines[i], "## ") {
-			end = i
-			break
-		}
-	}
-	// insert after the last non-blank line of the section
-	at := end
-	for at > start+1 && strings.TrimSpace(lines[at-1]) == "" {
-		at--
-	}
-	out := append([]string{}, lines[:at]...)
-	out = append(out, "- "+text)
-	out = append(out, lines[at:]...)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
+		return errors.New("couldn't create the journal folder")
 	}
-	return os.WriteFile(p, []byte(strings.Join(out, "\n")+"\n"), 0o644)
+	return editFile(p, func(content string, exists bool) (string, error) {
+		if !exists {
+			if t, err := os.ReadFile(filepath.Join(dir, "Library", "LifeGraph", "Templates", "Journal.md")); err == nil {
+				content = string(t)
+			} else {
+				content = "---\ntype: journal\n---\n## Notes\n"
+			}
+		}
+		nl := "\n"
+		if strings.Contains(content, "\r\n") {
+			nl = "\r\n"
+		}
+		lines := strings.Split(strings.TrimRight(strings.ReplaceAll(content, "\r\n", "\n"), "\n"), "\n")
+		start := -1
+		for i, l := range lines {
+			if strings.TrimSpace(l) == "## Notes" {
+				start = i
+				break
+			}
+		}
+		if start == -1 {
+			lines = append(lines, "", "## Notes")
+			start = len(lines) - 1
+		}
+		end := len(lines)
+		for i := start + 1; i < len(lines); i++ {
+			if strings.HasPrefix(lines[i], "## ") {
+				end = i
+				break
+			}
+		}
+		at := end // after the last non-blank line of the section
+		for at > start+1 && strings.TrimSpace(lines[at-1]) == "" {
+			at--
+		}
+		out := append([]string{}, lines[:at]...)
+		out = append(out, "- "+text)
+		out = append(out, lines[at:]...)
+		return strings.Join(out, nl) + nl, nil
+	})
 }
 
-// ToggleTask ticks or unticks the task on a given line, only if that line still holds the same task text.
-func ToggleTask(dir, page string, line int, text string) error {
+// SetTask ticks (done=true) or unticks the task on a given line, only if that line still holds the same task
+// text. Asking for the state it already has does nothing, so a double tap never undoes a tick.
+func SetTask(dir, page string, line int, text string, done bool) error {
 	p, err := pagePath(dir, page)
 	if err != nil {
 		return err
 	}
-	b, err := os.ReadFile(p)
+	if _, err := os.Stat(p); err != nil {
+		return errors.New("that note doesn't exist")
+	}
+	return editFile(p, func(content string, exists bool) (string, error) {
+		lines := strings.Split(content, "\n")
+		if line < 1 || line > len(lines) {
+			return "", errors.New("that task is no longer there")
+		}
+		l := strings.TrimRight(lines[line-1], "\r")
+		m := taskRe.FindStringSubmatch(l)
+		if m == nil || strings.TrimSpace(m[2]) != strings.TrimSpace(text) {
+			return "", errors.New("that task changed; refresh and try again")
+		}
+		if (m[1] != " ") == done {
+			return content, nil
+		}
+		mark := " "
+		if done {
+			mark = "x"
+		}
+		i := strings.Index(l, "[")
+		lines[line-1] = l[:i+1] + mark + l[i+2:] + strings.TrimPrefix(lines[line-1], l)
+		return strings.Join(lines, "\n"), nil
+	})
+}
+
+// writeMu serialises every read-modify-write the widget API does.
+var writeMu sync.Mutex
+
+// editFile reads a note, lets edit compute the new text, and replaces the file atomically (temp file + rename,
+// so a crash never leaves a half-written note for Syncthing to spread). If the file changed on disk while we
+// were working (SilverBullet saved it), it starts over with the new content.
+func editFile(p string, edit func(content string, exists bool) (string, error)) error {
+	writeMu.Lock()
+	defer writeMu.Unlock()
+	for attempt := 0; attempt < 5; attempt++ {
+		before, statErr := os.Stat(p)
+		exists := statErr == nil
+		content := ""
+		if exists {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return errors.New("couldn't read the note")
+			}
+			content = string(b)
+		}
+		out, err := edit(content, exists)
+		if err != nil {
+			return err
+		}
+		if exists && out == content {
+			return nil
+		}
+		now, nowErr := os.Stat(p)
+		if exists != (nowErr == nil) || (exists && (now.ModTime() != before.ModTime() || now.Size() != before.Size())) {
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		return writeAtomic(p, []byte(out))
+	}
+	return errors.New("the note keeps changing; try again")
+}
+
+func writeAtomic(p string, data []byte) error {
+	tmp := filepath.Join(filepath.Dir(p), "."+filepath.Base(p)+".lgtmp-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return err
+		return errors.New("couldn't save the note")
 	}
-	lines := strings.Split(string(b), "\n")
-	if line < 1 || line > len(lines) {
-		return errors.New("that task is no longer there")
+	_, werr := f.Write(data)
+	serr := f.Sync()
+	cerr := f.Close()
+	if werr != nil || serr != nil || cerr != nil {
+		_ = os.Remove(tmp)
+		return errors.New("couldn't save the note")
 	}
-	l := strings.TrimRight(lines[line-1], "\r")
-	m := taskRe.FindStringSubmatch(l)
-	if m == nil || strings.TrimSpace(m[2]) != strings.TrimSpace(text) {
-		return errors.New("that task changed; refresh and try again")
+	if err := os.Rename(tmp, p); err != nil {
+		_ = os.Remove(tmp)
+		return errors.New("couldn't save the note")
 	}
-	i := strings.Index(l, "[")
-	mark := "x"
-	if m[1] != " " {
-		mark = " "
-	}
-	lines[line-1] = l[:i+1] + mark + l[i+2:] + strings.TrimPrefix(lines[line-1], l)
-	return os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
+	return nil
 }

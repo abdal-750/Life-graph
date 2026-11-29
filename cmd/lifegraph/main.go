@@ -75,6 +75,14 @@ func run(args []string) error {
 	noBrowser := fs.Bool("no-browser", false, "don't open the browser")
 	_ = fs.Parse(args)
 	c.Browser = !*noBrowser
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		c.AskJoin = func() bool {
+			fmt.Print("First time on this computer. Do your notes already exist on another device (phone, laptop)? [y/N]: ")
+			a, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			a = strings.ToLower(strings.TrimSpace(a))
+			return a == "y" || a == "yes"
+		}
+	}
 	if *claude {
 		admin := os.Getenv("LG_ADMIN")
 		if admin == "" {
@@ -85,7 +93,7 @@ func run(args []string) error {
 		}
 		c.Admin = admin
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	return launcher.Run(ctx, c)
 }

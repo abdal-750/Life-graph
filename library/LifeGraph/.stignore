@@ -4,3 +4,5 @@
 *.tmp
 *.atmp
 .git
+// Life Graph widget saves (temporary, renamed into place)
+.*.lgtmp-*

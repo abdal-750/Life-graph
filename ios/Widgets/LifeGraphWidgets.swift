@@ -36,7 +36,7 @@ struct ToggleTaskIntent: AppIntent {
     init() {}
     init(_ t: LGTask) { page = t.page; line = t.line; text = t.text }
     func perform() async throws -> some IntentResult {
-        try await API().toggle(LGTask(page: page, line: line, text: text))
+        try await API().tick(LGTask(page: page, line: line, text: text))
         return .result()
     }
 }
@@ -70,7 +70,22 @@ struct Card<Content: View>: View {
 }
 
 struct QuickNoteView: View {
+    @Environment(\.widgetFamily) var family
     var body: some View {
+        if family == .systemSmall {
+            // Small widgets can't hold separate links: the whole widget opens a quick note.
+            VStack(spacing: 6) {
+                Image(systemName: "square.and.pencil").font(.title)
+                Text("Quick note").font(.headline)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .containerBackground(.fill.tertiary, for: .widget)
+            .widgetURL(URL(string: "lifegraph://capture")!)
+        } else {
+            buttons
+        }
+    }
+    var buttons: some View {
         HStack(spacing: 8) {
             Link(destination: URL(string: "lifegraph://capture")!) {
                 Label("Note", systemImage: "square.and.pencil").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -88,12 +103,16 @@ struct QuickNoteView: View {
 
 struct TodayView: View {
     let entry: Entry
+    @Environment(\.widgetFamily) var family
     var body: some View {
         Card(title: "Today", error: entry.error) {
             Text(journalPreview(entry.data.journal.text, max: 300)).font(.caption).frame(maxHeight: .infinity, alignment: .topLeading)
-            Link(destination: URL(string: "lifegraph://journal")!) { Label("Add", systemImage: "plus.circle.fill").font(.caption) }
+            if family != .systemSmall {
+                Link(destination: URL(string: "lifegraph://journal")!) { Label("Add", systemImage: "plus.circle.fill").font(.caption) }
+            }
         }
-        .widgetURL(pageLink(entry.data.journal.page))
+        // Small: the whole widget adds to the journal (links inside small widgets are ignored by iOS).
+        .widgetURL(family == .systemSmall ? URL(string: "lifegraph://journal")! : pageLink(entry.data.journal.page))
     }
 }
 
@@ -133,6 +152,7 @@ struct TodoView: View {
 
 struct RouletteView: View {
     let entry: Entry
+    @Environment(\.widgetFamily) var family
     var body: some View {
         Card(title: "Roulette", error: entry.error) {
             if let pick = entry.data.pick {
@@ -143,6 +163,7 @@ struct RouletteView: View {
             Text(entry.data.roulette.map(\.name).joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             Button(intent: SpinIntent()) { Label("Spin", systemImage: "dice") }.font(.caption)
         }
+        .widgetURL(family == .systemSmall ? pageLink(entry.data.pick?.page) : nil)
     }
 }
 

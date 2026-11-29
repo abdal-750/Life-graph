@@ -46,9 +46,7 @@ class Api(private val s: Settings) {
 
     fun journal(text: String) { call("POST", "/api/journal", JSONObject().put("text", text)) }
 
-    fun toggle(t: Task) {
-        call("POST", "/api/tasks/toggle", JSONObject().put("page", t.page).put("line", t.line).put("text", t.text))
-    }
+    fun tick(t: Task) { call("POST", "/api/tasks/toggle", tickBody(t)) }
 
     fun ping(): Boolean = runCatching { widgets(); true }.getOrDefault(false)
 }
