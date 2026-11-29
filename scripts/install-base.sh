@@ -32,6 +32,7 @@ Done. Start it with:
 
 Reach it from your other devices through Tailscale (HTTPS, tailnet only):
   tailscale serve --bg 3000        then open https://<this-machine>.<your-tailnet>.ts.net
+  tailscale serve --bg --https=8443 3001   (widget service for the iPhone/Android apps)
 Claude (optional, see docs/install.md):
   * turn on MCP in the SilverBullet Dashboard (Settings -> APIs)
   * claude.ai / Claude app: 'tailscale funnel --bg 3000' and add https://<this-machine>.<your-tailnet>.ts.net/.mcp

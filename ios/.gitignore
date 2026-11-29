@@ -1,0 +1,5 @@
+LifeGraph.xcodeproj/
+build/
+.build/
+LifeGraphKit/.build/
+*.xcuserstate
