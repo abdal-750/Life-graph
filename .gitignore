@@ -1,6 +1,6 @@
 node_modules/
-tmp/
-space/
+/tmp/
+/space/
 test-results/
 playwright-report/
 .superpowers/
