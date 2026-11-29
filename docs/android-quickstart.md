@@ -62,6 +62,12 @@ Things to try:
 - **Life Graph: 3D Graph**: drag to rotate, pinch to zoom, tap a dot to open that note.
 - **Life Areas**: edit the list of areas and colors at the top of that page.
 
+## 5b. The Life Graph app and widgets (optional)
+
+Install **LifeGraph-android.apk** from the repository's Releases page and connect it with your token
+(`~/lifegraph/bin/lifegraph token`). Then add the widgets: quick note (typed or voice), today's journal, inbox,
+to-do and roulette. Details: `docs/android-app.md`.
+
 ## 6. Keep it running
 
 - Settings → Apps → Termux → Battery → **Unrestricted**, so Android doesn't stop it.
