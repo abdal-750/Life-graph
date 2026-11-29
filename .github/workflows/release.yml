@@ -25,6 +25,16 @@ jobs:
               -o "dist/lifegraph-$os-$arch$ext" ./cmd/lifegraph
           done
           (cd dist && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Build the Android app
+        run: |
+          cd android
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../dist/LifeGraph-android.apk
+          cd ../dist && sha256sum * > SHA256SUMS.txt
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

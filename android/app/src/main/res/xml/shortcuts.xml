@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="note" android:enabled="true" android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/quick_note">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.lifegraph"
+            android:targetClass="app.lifegraph.CaptureActivity" />
+    </shortcut>
+</shortcuts>

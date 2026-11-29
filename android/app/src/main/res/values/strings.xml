@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Life Graph</string>
+    <string name="settings">Settings</string>
+    <string name="quick_note">Quick note</string>
+    <string name="w_capture">Life Graph: quick note</string>
+    <string name="w_journal">Life Graph: today\'s journal</string>
+    <string name="w_inbox">Life Graph: inbox</string>
+    <string name="w_tasks">Life Graph: to-do</string>
+    <string name="w_roulette">Life Graph: roulette</string>
+</resources>

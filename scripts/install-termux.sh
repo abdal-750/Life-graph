@@ -9,7 +9,7 @@ parse_flags "$@"
 
 step "Updating Termux packages (needed before Node and friends work)"
 run pkg upgrade -y
-run pkg install -y curl unzip procps syncthing proot-distro
+run pkg install -y curl unzip procps syncthing proot-distro golang
 
 step "Downloading SilverBullet $SB_VERSION (Linux arm64)"
 run mkdir -p "$LG_HOME/bin"
@@ -29,6 +29,9 @@ if [ "$DRY" != 1 ] && ! "$LG_HOME/bin/silverbullet" version > /dev/null 2>&1; th
 fi
 [ "$DRY" = 1 ] && echo "    (dry run) check SilverBullet runs; else fall back to proot-distro Ubuntu"
 
+step "Building the lifegraph helper (widget API for the Android app)"
+run sh -c "cd '$ROOT' && go build -o '$LG_HOME/bin/lifegraph' ./cmd/lifegraph"
+
 prepare_space
 step "Configuring SilverBullet for this phone only (localhost, no account)"
 write_local_sbdata
@@ -41,5 +44,6 @@ cat <<MSG
 Done. Start it with:
   set -a; . "$LG_HOME/device.env"; set +a; bash "$ROOT/scripts/start.sh"
 Open http://127.0.0.1:3000 in Chrome and choose "Add to Home screen".
+Life Graph app/widgets: install the APK, then paste this token in its settings:  $LG_HOME/bin/lifegraph token
 Pair this phone with your other devices in Syncthing: http://127.0.0.1:8384 (see docs/install.md).
 MSG

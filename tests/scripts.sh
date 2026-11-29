@@ -25,7 +25,7 @@ if [ "$(cat "$W/space/Library/LifeGraph/Templates/Project.md")" = "my template" 
 
 # start.sh: stopping it stops its services and nothing else in its process group
 H="$W/home"; mkdir -p "$H/bin"
-printf '#!/bin/sh\nexec sleep 300\n' > "$H/bin/silverbullet"; printf '#!/bin/sh\nexec sleep 301\n' > "$H/bin/syncthing"
+printf '#!/bin/sh\nexec sleep 300\n' > "$H/bin/silverbullet"; printf '#!/bin/sh\nexec sleep 301\n' > "$H/bin/syncthing"; printf '#!/bin/sh\nexec sleep 300\n' > "$H/bin/lifegraph"
 chmod +x "$H/bin/"*
 bash -c "
   sleep 302 & SIB=\$!

@@ -38,6 +38,7 @@ run_sb() {
     "$SB" -L "$LG_LISTEN" -p "$LG_PORT" "$LG_HOME/sbdata"
   fi
 }
+run_api() { "$LG_HOME/bin/lifegraph" api --home "$LG_HOME"; }
 run_st() { "$ST" serve --home "$LG_HOME/syncthing" --no-browser --gui-address=127.0.0.1:8384; }
 
 keep_running() {  # keep_running <name> <function>
@@ -51,5 +52,7 @@ keep_running() {  # keep_running <name> <function>
 
 keep_running silverbullet run_sb &
 keep_running syncthing run_st &
+# widget API for the Life Graph app and widgets (built by install-termux.sh)
+[ -x "$LG_HOME/bin/lifegraph" ] && keep_running widget-api run_api &
 echo "Life Graph running: notes at http://$LG_LISTEN:$LG_PORT  ·  Syncthing at http://127.0.0.1:8384"
 wait
